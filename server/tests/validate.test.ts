@@ -101,6 +101,13 @@ describe('request validation', () => {
       SortIndexRequestSchema.parse({
         contentType: 'api::article.article',
         start: 0,
+        limit: 10001,
+      })
+    );
+    assert.throws(() =>
+      SortIndexRequestSchema.parse({
+        contentType: 'api::article.article',
+        start: 0,
         limit: 10,
         locale: 'en_US;drop',
       })
