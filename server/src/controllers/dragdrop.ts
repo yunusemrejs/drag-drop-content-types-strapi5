@@ -1,6 +1,10 @@
 import type { Core } from '@strapi/strapi';
 import { PluginSettingsResponse } from '../../../typings';
-import { sanitizeEntries } from '../utils/sanitize';
+import {
+  getBatchUpdatePermission,
+  sanitizeEntries,
+  sanitizeSortIndexQuery,
+} from '../utils/sanitize';
 import {
   BatchUpdateRequestSchema,
   SortIndexRequestSchema,
@@ -41,13 +45,25 @@ const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
         return ctx.badRequest('Invalid request');
       }
 
+      const sanitized = await sanitizeSortIndexQuery(
+        strapi,
+        ctx.state.userAbility,
+        payload.contentType,
+        payload.filters
+      );
+
+      if (!sanitized) {
+        return ctx.forbidden();
+      }
+
       const entries = await dragdropService.sortIndex(
         payload.contentType,
         payload.start,
         payload.limit,
         payload.locale,
         rankFieldName,
-        payload.filters
+        sanitized.filters,
+        sanitized.populate
       );
 
       ctx.body = await sanitizeEntries(
@@ -55,7 +71,8 @@ const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
         ctx.state.userAbility,
         payload.contentType,
         entries,
-        'read'
+        'read',
+        sanitized.checker
       );
     } catch (err) {
       if (isValidationFailure(err)) {
@@ -83,7 +100,23 @@ const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
         return ctx.badRequest('Invalid request');
       }
 
-      ctx.body = await dragdropService.batchUpdate(config, payload.updates, payload.contentType);
+      const permission = await getBatchUpdatePermission(
+        strapi,
+        ctx.state.userAbility,
+        payload.contentType,
+        rankFieldName
+      );
+
+      if (!permission) {
+        return ctx.forbidden();
+      }
+
+      ctx.body = await dragdropService.batchUpdate(
+        config,
+        payload.updates,
+        payload.contentType,
+        permission.filters
+      );
     } catch (err) {
       if (isValidationFailure(err)) {
         return ctx.badRequest('Invalid request');

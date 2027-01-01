@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.1.2] - 2027-01-01
+
+### Fixed
+- security: sanitize sort-index queries and enforce permission conditions across sort-index and batch-update endpoints
+
 ## [1.1.1] - 2027-01-01
 
 ### Fixed

@@ -1,8 +1,11 @@
 {
   "extends": "./tsconfig.json",
   "include": [
-    "./src/utils/validate.ts",
-    "./src/policies/has-content-manager-permission.ts",
+    "../typings.d.ts",
+    "./src/utils/**/*.ts",
+    "./src/policies/**/*.ts",
+    "./src/controllers/dragdrop.ts",
+    "./src/services/dragdrop.ts",
     "./tests/**/*.ts"
   ],
   "exclude": [],
@@ -12,7 +15,7 @@
     "target": "ES2020",
     "lib": ["ES2020"],
     "outDir": "./tests-dist",
-    "rootDir": ".",
+    "rootDir": "..",
     "noEmit": false,
     "declaration": false,
     "esModuleInterop": true,
