@@ -1,5 +1,6 @@
 {
   "extends": "@strapi/typescript-utils/tsconfigs/server",
   "include": ["./src"],
+  "exclude": ["**/*.test.ts"],
   "compilerOptions": { "lib": ["ES2015"], "rootDir": "../", "baseUrl": "." }
 }

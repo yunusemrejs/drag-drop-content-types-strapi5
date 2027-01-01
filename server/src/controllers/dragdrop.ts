@@ -1,12 +1,16 @@
 import type { Core } from '@strapi/strapi';
-import { z } from 'zod';
 import { PluginSettingsResponse } from '../../../typings';
+import { sanitizeEntries } from '../utils/sanitize';
+import {
+  BatchUpdateRequestSchema,
+  SortIndexRequestSchema,
+  getSortableContentType,
+} from '../utils/validate';
 
-const RankUpdateSchema = z.object({ id: z.number(), rank: z.number() });
-const BatchUpdateRequestSchema = z.object({
-  contentType: z.string(),
-  updates: z.array(RankUpdateSchema),
-});
+const isValidationFailure = (err: unknown) => {
+  const name = (err as { name?: string } | undefined)?.name;
+  return name === 'ZodError' || name === 'ValidationError';
+};
 
 const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
   async welcome(ctx) {
@@ -20,18 +24,43 @@ const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
   },
 
   async sortIndex(ctx) {
+    const settingService = strapi.plugin('drag-drop-content-types-strapi5').service('settings');
     const dragdropService = strapi.plugin('drag-drop-content-types-strapi5').service('dragdrop');
 
     try {
-      ctx.body = await dragdropService.sortIndex(
-        ctx.request.body.contentType,
-        ctx.request.body.start,
-        ctx.request.body.limit,
-        ctx.request.body.locale,
-        ctx.request.body.rankFieldName,
-        ctx.request.body.filters
+      const config: PluginSettingsResponse = await settingService.getSettings();
+      const rankFieldName = config?.body?.rank;
+      const payload = SortIndexRequestSchema.parse(ctx.request.body);
+      const contentType = getSortableContentType(
+        strapi.contentTypes as any,
+        payload.contentType,
+        rankFieldName
+      );
+
+      if (!contentType) {
+        return ctx.badRequest('Invalid request');
+      }
+
+      const entries = await dragdropService.sortIndex(
+        payload.contentType,
+        payload.start,
+        payload.limit,
+        payload.locale,
+        rankFieldName,
+        payload.filters
+      );
+
+      ctx.body = await sanitizeEntries(
+        strapi,
+        ctx.state.userAbility,
+        payload.contentType,
+        entries,
+        'read'
       );
     } catch (err) {
+      if (isValidationFailure(err)) {
+        return ctx.badRequest('Invalid request');
+      }
       ctx.throw(500, err);
     }
   },
@@ -42,15 +71,24 @@ const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
 
     try {
       const config: PluginSettingsResponse = await settingService.getSettings();
+      const rankFieldName = config?.body?.rank;
+      const payload = BatchUpdateRequestSchema.parse(ctx.request.body);
+      const contentType = getSortableContentType(
+        strapi.contentTypes as any,
+        payload.contentType,
+        rankFieldName
+      );
 
-      const payload = await BatchUpdateRequestSchema.parseAsync(ctx.request.body);
-      try {
-        ctx.body = await dragdropService.batchUpdate(config, payload.updates, payload.contentType);
-      } catch (err) {
-        ctx.throw(500, err);
+      if (!contentType) {
+        return ctx.badRequest('Invalid request');
       }
+
+      ctx.body = await dragdropService.batchUpdate(config, payload.updates, payload.contentType);
     } catch (err) {
-      ctx.throw(400, err);
+      if (isValidationFailure(err)) {
+        return ctx.badRequest('Invalid request');
+      }
+      ctx.throw(500, err);
     }
   },
 });
