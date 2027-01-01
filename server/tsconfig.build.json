@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig",
   "include": ["./src"],
-  "exclude": ["**/*.test.ts"],
+  "exclude": ["**/*.test.ts", "./tests"],
   "compilerOptions": { "lib": ["ES2015"], "rootDir": "../", "baseUrl": ".", "outDir": "./dist" }
 }

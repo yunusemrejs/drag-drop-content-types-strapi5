@@ -109,6 +109,8 @@ query {
 
 ### Internal plugin routes
 
+These admin routes require an authenticated Strapi admin session. Content read and update calls also require the matching Content Manager permission for the target collection type.
+
 - `GET /drag-drop-content-types-strapi5/settings` — Read plugin configuration
 - `POST /drag-drop-content-types-strapi5/sort-index` — Fetch ordered entries (supports `start`, `limit`, `locale`, and `filters`)
 - `PUT /drag-drop-content-types-strapi5/batch-update` — Persist updated ranks

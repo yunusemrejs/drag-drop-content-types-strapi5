@@ -1,25 +1,12 @@
 import type { Core } from '@strapi/strapi';
+import { PluginSettingsBodySchema, extractSettingsBody } from '../utils/validate';
 
-/**
- * @typedef {object} SettingsController
- * @property {(ctx: any) => Promise<void>} getSettings - Gets the settings.
- * @property {(ctx: any) => Promise<void>} setSettings - Sets the settings.
- */
+const isValidationFailure = (err: unknown) => {
+  const name = (err as { name?: string } | undefined)?.name;
+  return name === 'ZodError' || name === 'ValidationError';
+};
 
-/**
- * Settings controller.
- * @param {object} params - The parameters object.
- * @param {Core.Strapi} params.strapi - The Strapi instance.
- * @returns {SettingsController}
- */
 export default ({ strapi }: { strapi: Core.Strapi }) => ({
-  /**
-   * Gets the settings.
-   * @async
-   * @param {object} ctx - The context object.
-   * @returns {Promise<void>}
-   * @throws {Error}
-   */
   async getSettings(ctx) {
     const settingService = strapi.plugin('drag-drop-content-types-strapi5').service('settings');
 
@@ -30,21 +17,17 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     }
   },
 
-  /**
-   * Sets the settings.
-   * @async
-   * @param {object} ctx - The context object.
-   * @returns {Promise<void>}
-   * @throws {Error}
-   */
   async setSettings(ctx) {
     const settingService = strapi.plugin('drag-drop-content-types-strapi5').service('settings');
-    const { body } = ctx.request;
 
     try {
-      await settingService.setSettings(body);
+      const body = PluginSettingsBodySchema.parse(extractSettingsBody(ctx.request.body));
+      await settingService.setSettings({ body });
       ctx.body = await settingService.getSettings();
     } catch (err) {
+      if (isValidationFailure(err)) {
+        return ctx.badRequest('Invalid settings');
+      }
       ctx.throw(500, err);
     }
   },

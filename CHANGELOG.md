@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.1.1] - 2027-01-01
+
+### Fixed
+- security: harden endpoint access control
+
 ## [1.1.0] - 2026-11-23
 
 ### Added

@@ -20,6 +20,9 @@ import {
 import { PluginSettingsResponse } from '../../../../typings';
 import SortMenu from './SortMenu';
 
+const SORT_INDEX_PAGE_SIZE = 1000;
+const BATCH_UPDATE_CHUNK_SIZE = 1000;
+
 const SortModal = () => {
   const { get, post, put } = useFetchClient();
 
@@ -135,30 +138,45 @@ const SortModal = () => {
   const getPageEntries = async () => {
     if (pageSize && contentTypePath) {
       const { start, limit } = getWindowBounds();
-      const sortIndexParam: {
-        contentType: string;
-        rankFieldName: string;
-        start: number;
-        limit: number;
-        locale?: string;
-        filters?: Record<string, string>;
-      } = {
-        contentType: contentTypePath,
-        rankFieldName: settings.rank,
-        start,
-        limit,
-      };
-      if (locale) {
-        sortIndexParam.locale = locale;
+      const collected: GetPageEntriesResponse[] = [];
+      let offset = start;
+      let remaining = limit;
+
+      while (remaining > 0) {
+        const chunkSize = Math.min(remaining, SORT_INDEX_PAGE_SIZE);
+        const sortIndexParam: {
+          contentType: string;
+          rankFieldName: string;
+          start: number;
+          limit: number;
+          locale?: string;
+          filters?: Record<string, string>;
+        } = {
+          contentType: contentTypePath,
+          rankFieldName: settings.rank,
+          start: offset,
+          limit: chunkSize,
+        };
+        if (locale) {
+          sortIndexParam.locale = locale;
+        }
+        if (hasActiveFilters) {
+          sortIndexParam.filters = filterRecord;
+        }
+        const results = await post<GetPageEntriesResponse[]>(
+          `/drag-drop-content-types-strapi5/sort-index`,
+          sortIndexParam
+        );
+        const page = results?.data ?? [];
+        collected.push(...page);
+        if (page.length < chunkSize) {
+          break;
+        }
+        offset += page.length;
+        remaining -= page.length;
       }
-      if (hasActiveFilters) {
-        sortIndexParam.filters = filterRecord;
-      }
-      const results = await post<GetPageEntriesResponse[]>(
-        `/drag-drop-content-types-strapi5/sort-index`,
-        sortIndexParam
-      );
-      return results;
+
+      return { data: collected };
     }
   };
 
@@ -245,10 +263,19 @@ const SortModal = () => {
       }
 
       // Batch Update DB with new ranks
-      await put('/drag-drop-content-types-strapi5/batch-update', {
-        contentType: contentTypePath,
-        updates: rankUpdates,
-      });
+      if (rankUpdates.length === 0) {
+        await put('/drag-drop-content-types-strapi5/batch-update', {
+          contentType: contentTypePath,
+          updates: rankUpdates,
+        });
+      } else {
+        for (let i = 0; i < rankUpdates.length; i += BATCH_UPDATE_CHUNK_SIZE) {
+          await put('/drag-drop-content-types-strapi5/batch-update', {
+            contentType: contentTypePath,
+            updates: rankUpdates.slice(i, i + BATCH_UPDATE_CHUNK_SIZE),
+          });
+        }
+      }
 
       // distinguish last page from full/first page
       let sortedListViewEntries =

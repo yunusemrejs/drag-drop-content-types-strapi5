@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "./src/utils/validate.ts",
+    "./src/policies/has-content-manager-permission.ts",
+    "./tests/**/*.ts"
+  ],
+  "exclude": [],
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "target": "ES2020",
+    "lib": ["ES2020"],
+    "outDir": "./tests-dist",
+    "rootDir": ".",
+    "noEmit": false,
+    "declaration": false,
+    "esModuleInterop": true,
+    "skipLibCheck": true
+  }
+}
