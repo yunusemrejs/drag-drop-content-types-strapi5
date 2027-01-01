@@ -1,7 +1,6 @@
 import type { Core } from '@strapi/strapi';
 import type * as StrapiTypes from '@strapi/types/dist';
 import { PluginSettingsResponse, RankUpdate } from '../../../typings';
-import { parseFilters } from '../utils/parseFilters';
 
 const dragdrop = ({ strapi }: { strapi: Core.Strapi }) => ({
   getWelcomeMessage() {
@@ -16,31 +15,39 @@ const dragdrop = ({ strapi }: { strapi: Core.Strapi }) => ({
     limit: number,
     locale: string | undefined,
     rankFieldName: string,
-    filters?: unknown
+    filters?: Record<string, unknown>,
+    populate?: unknown
   ) {
     const indexData: {
       sort: {};
-      populate: '*';
+      populate?: any;
       start: number;
       limit: number;
       locale?: string;
       filters?: Record<string, unknown>;
     } = {
       sort: {},
-      populate: '*',
       start,
       limit,
     };
     (indexData.sort as Record<string, string>)[rankFieldName] = 'asc';
+
+    if (populate !== undefined) {
+      indexData.populate = populate;
+    }
 
     const normalizedLocale = typeof locale === 'string' ? locale.trim() : '';
     if (normalizedLocale && normalizedLocale !== 'null' && normalizedLocale !== 'undefined') {
       indexData.locale = normalizedLocale;
     }
 
-    const parsedFilters = parseFilters(filters);
-    if (parsedFilters) {
-      indexData.filters = parsedFilters;
+    if (
+      filters &&
+      typeof filters === 'object' &&
+      !Array.isArray(filters) &&
+      Object.keys(filters).length > 0
+    ) {
+      indexData.filters = filters;
     }
 
     return await strapi.documents(contentType).findMany(indexData);
@@ -49,18 +56,26 @@ const dragdrop = ({ strapi }: { strapi: Core.Strapi }) => ({
   async batchUpdate(
     config: PluginSettingsResponse,
     updates: RankUpdate[],
-    contentType: StrapiTypes.UID.CollectionType
+    contentType: StrapiTypes.UID.CollectionType,
+    permissionFilters?: Record<string, unknown>
   ) {
     const shouldTriggerWebhooks = config.body.triggerWebhooks;
     const sortFieldName = config.body.rank;
     const results = [];
+    const hasPermissionFilters =
+      Boolean(permissionFilters) &&
+      typeof permissionFilters === 'object' &&
+      !Array.isArray(permissionFilters) &&
+      Object.keys(permissionFilters as Record<string, unknown>).length > 0;
+    const buildWhere = (id: number) =>
+      hasPermissionFilters ? { $and: [{ id }, permissionFilters] } : { id };
 
     strapi['apiUpdate'] = true;
 
     try {
       for (const update of updates) {
         const allLocalizations = await strapi.db.query(contentType).findOne({
-          where: { id: update.id },
+          where: buildWhere(update.id),
           populate: ['localizations'],
         });
 
@@ -79,7 +94,7 @@ const dragdrop = ({ strapi }: { strapi: Core.Strapi }) => ({
           const wasPublished = entry.publishedAt !== null;
 
           const updatedEntry = await strapi.db.query(contentType).update({
-            where: { id: entry.id },
+            where: buildWhere(entry.id),
             data: {
               [sortFieldName]: update.rank,
               publishedAt: wasPublished ? new Date() : entry.publishedAt,
